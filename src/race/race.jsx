@@ -1,28 +1,12 @@
 import React from 'react';
-
-const CELL = 50;
-const SIZE = 6;
-
-// Interior walls as [x1, y1, x2, y2]; the outer border is drawn separately.
-const WALLS = [
-  [50, 0, 50, 100],
-  [100, 50, 100, 150],
-  [0, 150, 100, 150],
-  [150, 0, 150, 200],
-  [150, 200, 250, 200],
-  [200, 50, 300, 50],
-  [200, 100, 200, 250],
-  [100, 250, 250, 250],
-  [50, 200, 50, 300],
-  [250, 100, 300, 100],
-];
+import { CELL, SIZE, generateMaze, todaysSeed } from './maze';
 
 // True if a wall sits on the edge between a cell and its neighbor.
-function isBlocked(col, row, dx, dy) {
+function isBlocked(walls, col, row, dx, dy) {
   const nc = col + dx;
   const nr = row + dy;
   if (nc < 0 || nr < 0 || nc >= SIZE || nr >= SIZE) return true;
-  return WALLS.some(([x1, y1, x2, y2]) => {
+  return walls.some(([x1, y1, x2, y2]) => {
     if (dx !== 0) {
       const x = Math.max(col, nc) * CELL;
       return x1 === x && x2 === x && Math.min(y1, y2) <= row * CELL && Math.max(y1, y2) >= (row + 1) * CELL;
@@ -39,6 +23,8 @@ function formatTime(total) {
 }
 
 export function Race() {
+  // The maze is generated from today's date, so every racer gets the same one.
+  const walls = React.useMemo(() => generateMaze(todaysSeed()), []);
   const [seconds, setSeconds] = React.useState(0);
   const [pos, setPos] = React.useState({ col: 0, row: 0 });
 
@@ -133,12 +119,12 @@ export function Race() {
       e.preventDefault();
       setPos((p) => {
         if (p.col === SIZE - 1 && p.row === SIZE - 1) return p;
-        return isBlocked(p.col, p.row, move[0], move[1]) ? p : { col: p.col + move[0], row: p.row + move[1] };
+        return isBlocked(walls, p.col, p.row, move[0], move[1]) ? p : { col: p.col + move[0], row: p.row + move[1] };
       });
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [walls]);
 
   return (
     <main>
@@ -149,7 +135,7 @@ export function Race() {
         <svg width='300' height='300' viewBox='0 0 300 300' xmlns='http://www.w3.org/2000/svg' className='maze-svg'>
           <rect x='0' y='0' width='300' height='300' fill='none' stroke='black' strokeWidth='4' />
 
-          {WALLS.map(([x1, y1, x2, y2]) => (
+          {walls.map(([x1, y1, x2, y2]) => (
             <line key={`${x1}-${y1}-${x2}-${y2}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke='black' strokeWidth='4' />
           ))}
 
