@@ -141,3 +141,14 @@ Deployed with `deployService.sh -s startup` to https://startup.jonaslee.com. Cad
 - [x] Deployed to https://startup.jonaslee.com with `deployService.sh -s startup`.
 
 Verification: with the live service I registered a user, posted a score, restarted the pm2 process, and confirmed the score and login were still there. I also confirmed in the database that the stored password is a bcrypt hash, then deleted my test records. Notes on what I learned are in `notes.md`.
+
+## WebSocket Deliverable
+
+- [x] **Backend listens for WebSocket connections (20%)** – `service/peerProxy.js` uses the `ws` package. `index.js` passes the HTTP server returned by `app.listen` to `peerProxy`, which handles the `upgrade` event for the `/ws` path only. The racer's name is looked up from the auth cookie (`token`), so a client cannot choose it. It also pings every connection every 10 seconds and drops ones that stop answering.
+- [x] **Frontend makes a WebSocket connection (20%)** – `src/race/race.jsx` opens `wss://<host>/ws` (`ws://` on plain http) when the race page mounts and closes it when the page unmounts. `vite.config.js` proxies `/ws` to the service on port 4000 for development.
+- [x] **Data is sent over the WebSocket (20%)** – each client sends `{type: 'progress', pct}` whenever it moves. The service validates it (valid JSON, known type, numeric, clamped to 0-100) and forwards `{type: 'progress', id, name, pct}` to every other connection. When a racer disconnects, the service sends `{type: 'leave', id}`. A client that sees a racer it has not seen before replies with its own progress, so late joiners appear immediately.
+- [x] **WebSocket data is displayed in the interface (20%)** – the "Live Rankings" list on the race page ranks you and everyone connected by how far through the maze they are, and shows whether the socket is connected.
+- [x] **Application is fully functional, no mocks or placeholders (20%)** – the random-progress opponents were removed. The maze is generated from the date (`src/race/maze.jsx`, a seeded depth-first generator that always has a route to the exit), so every racer gets the same maze each day, and the home page preview draws that same maze. The signed-in user is read from the service (`GET /api/auth/me`), not `localStorage`, and scores are saved under the authenticated user's name.
+- [x] **Simon WebSocket deployed** – the instructor's Simon WebSocket project runs at https://simon.jonaslee.com (database `simon`).
+
+Verification: I tested the service with two Node `ws` clients (relay, clamping, malformed JSON, wrong path, leave message), then with two browser tabs on the race page where moving in one tab updated the rankings in the other. Notes on what I learned are in `notes.md`.
