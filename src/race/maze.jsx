@@ -1,3 +1,5 @@
+import React from 'react';
+
 export const CELL = 50;
 export const SIZE = 6;
 
@@ -60,4 +62,19 @@ export function generateMaze(seed) {
     }
   }
   return walls;
+}
+
+// Static drawing of a maze, used for the home page preview.
+export function MazePreview({ walls, size = 220 }) {
+  const total = CELL * SIZE;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${total} ${total}`} xmlns='http://www.w3.org/2000/svg' className='maze-preview' role='img' aria-label="Preview of today's generated maze, showing the start and exit points">
+      <rect x='0' y='0' width={total} height={total} fill='none' stroke='black' strokeWidth='4' />
+      {walls.map(([x1, y1, x2, y2]) => (
+        <line key={`${x1}-${y1}-${x2}-${y2}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke='black' strokeWidth='4' />
+      ))}
+      <circle cx='25' cy='25' r='8' fill='dodgerblue' />
+      <rect x={total - 38} y={total - 38} width='26' height='26' fill='mediumseagreen' />
+    </svg>
+  );
 }

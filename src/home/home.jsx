@@ -1,10 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { defaultScores } from '../scores/scores';
+import { MazePreview, generateMaze, todaysSeed } from '../race/maze.jsx';
 
 export function Home() {
   const [userName, setUserName] = React.useState('Guest');
   const [topScores, setTopScores] = React.useState([]);
+  const walls = React.useMemo(() => generateMaze(todaysSeed()), []);
 
   // Ask the service who is signed in; the auth cookie is the source of truth, not the browser's storage.
   React.useEffect(() => {
@@ -37,16 +39,9 @@ export function Home() {
 
       <section className='card-section'>
         <h2>Today's Maze</h2>
-        <p>A new maze is generated every day. Here's a preview of what today's layout looks like.</p>
+        <p>A new maze is generated every day. Here's today's layout.</p>
 
-        <img
-          src='/images/maze-preview.png'
-          alt="Preview of today's generated maze, showing the start and exit points"
-          width='220'
-          height='220'
-          loading='lazy'
-          className='maze-preview'
-        />
+        <MazePreview walls={walls} />
 
         <p><Link to='/race'>Start racing &rarr;</Link></p>
       </section>
