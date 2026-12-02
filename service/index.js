@@ -59,23 +59,33 @@ apiRouter.delete('/auth/logout', async (req, res) => {
 
 const verifyAuth = async (req, res, next) => {
   const user = await DB.getUserByToken(req.cookies[authCookieName]);
-  if (user) return next();
+  if (user) {
+    req.user = user;
+    return next();
+  }
   res.status(401).send({ msg: 'Unauthorized' });
 };
+
+apiRouter.get('/auth/me', verifyAuth, (req, res) => {
+  res.send({ username: req.user.username });
+});
 
 apiRouter.get('/scores', async (_req, res) => {
   res.send(await DB.getHighScores());
 });
 
 apiRouter.post('/score', verifyAuth, async (req, res) => {
-  const { name, time, date } = req.body;
-  if (!name || !time || !date) {
-    return res.status(400).send({ msg: 'name, time and date are required' });
+  const { time, date } = req.body;
+  if (!time || !date) {
+    return res.status(400).send({ msg: 'time and date are required' });
   }
   if (!/^\d+:[0-5]\d$/.test(time)) {
     return res.status(400).send({ msg: 'time must look like m:ss' });
   }
-  await DB.addScore({ name, time, date });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return res.status(400).send({ msg: 'date must look like yyyy-mm-dd' });
+  }
+  await DB.addScore({ name: req.user.username, time, date });
   res.send(await DB.getHighScores());
 });
 
