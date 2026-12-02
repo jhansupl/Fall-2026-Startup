@@ -42,10 +42,10 @@ export function Race() {
   const [seconds, setSeconds] = React.useState(0);
   const [pos, setPos] = React.useState({ col: 0, row: 0 });
 
-  const [opponents, setOpponents] = React.useState([
-    { name: 'wallCrawler', pct: 0 },
-    { name: 'racer123', pct: 0 },
-  ]);
+  const [opponents, setOpponents] = React.useState({});
+  const [connected, setConnected] = React.useState(false);
+  const socketRef = React.useRef(null);
+  const pctRef = React.useRef(0);
   const [joke, setJoke] = React.useState('');
   const finished = pos.col === SIZE - 1 && pos.row === SIZE - 1;
 
@@ -56,16 +56,51 @@ export function Race() {
     return () => clearInterval(id);
   }, [finished]);
 
-  // Mock for the later WebSocket feed: opponents creep forward by a random amount each second.
+  // Live feed: other racers' progress arrives over the WebSocket the service opens at /ws.
   React.useEffect(() => {
-    const id = setInterval(() => {
-      setOpponents((list) => list.map((o) => ({ ...o, pct: Math.min(100, o.pct + Math.floor(Math.random() * 7)) })));
-    }, 1000);
-    return () => clearInterval(id);
+    const protocol = window.location.protocol === 'http:' ? 'ws' : 'wss';
+    const socket = new WebSocket(`${protocol}://${window.location.host}/ws`);
+    socketRef.current = socket;
+    const send = (pct) => socket.readyState === WebSocket.OPEN && socket.send(JSON.stringify({ type: 'progress', pct }));
+
+    socket.onopen = () => {
+      setConnected(true);
+      send(pctRef.current);
+    };
+    socket.onclose = () => {
+      if (socketRef.current !== socket) return;
+      setConnected(false);
+      setOpponents({});
+    };
+    socket.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.type === 'leave') {
+        setOpponents((list) => {
+          const { [msg.id]: _gone, ...rest } = list;
+          return rest;
+        });
+      } else if (msg.type === 'progress') {
+        setOpponents((list) => {
+          // A racer we haven't seen just joined, so tell them where we are.
+          if (!list[msg.id]) send(pctRef.current);
+          return { ...list, [msg.id]: { name: msg.name, pct: msg.pct } };
+        });
+      }
+    };
+    return () => socket.close();
   }, []);
 
   const yourPct = Math.round(((pos.col + pos.row) / (2 * (SIZE - 1))) * 100);
-  const rankings = [...opponents, { name: 'you', pct: yourPct }].sort((a, b) => b.pct - a.pct);
+  const rankings = [...Object.entries(opponents).map(([id, o]) => ({ id, ...o })), { id: 'you', name: 'you', pct: yourPct }].sort(
+    (a, b) => b.pct - a.pct
+  );
+
+  // Tell the other racers whenever we move.
+  React.useEffect(() => {
+    pctRef.current = yourPct;
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'progress', pct: yourPct }));
+  }, [yourPct]);
 
   // Real third-party call: fetch the reward joke once the race is finished.
   React.useEffect(() => {
@@ -129,9 +164,10 @@ export function Race() {
 
       <section className='card-section'>
         <h2>Live Rankings</h2>
+        <p>{connected ? (rankings.length > 1 ? 'Racing live against other players.' : 'Connected. Waiting for other racers to join...') : 'Connecting to the race server...'}</p>
         <ol className='rankings-list'>
           {rankings.map((r) => (
-            <li key={r.name}>{r.name} &mdash; {r.pct}% through the maze</li>
+            <li key={r.id}>{r.name} &mdash; {r.pct}% through the maze</li>
           ))}
         </ol>
       </section>
