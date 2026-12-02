@@ -6,9 +6,12 @@ export function Home() {
   const [userName, setUserName] = React.useState('Guest');
   const [topScores, setTopScores] = React.useState([]);
 
-  // Read the mock login on mount; this becomes a service call later.
+  // Ask the service who is signed in; the auth cookie is the source of truth, not the browser's storage.
   React.useEffect(() => {
-    setUserName(localStorage.getItem('userName') || 'Guest');
+    fetch('/api/auth/me')
+      .then((res) => (res.ok ? res.json() : { username: 'Guest' }))
+      .then((me) => setUserName(me.username))
+      .catch(() => setUserName('Guest'));
     fetch('/api/scores')
       .then((res) => res.json())
       .then((saved) => setTopScores(saved.slice(0, 3)))

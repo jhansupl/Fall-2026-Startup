@@ -118,7 +118,6 @@ export function Race() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: localStorage.getItem('userName') || 'Guest',
         time: formatTime(seconds),
         date: new Date().toISOString().slice(0, 10),
       }),

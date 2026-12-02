@@ -9,7 +9,15 @@ export function Login() {
   const [regConfirm, setRegConfirm] = React.useState('');
   const [regError, setRegError] = React.useState('');
   const [loginError, setLoginError] = React.useState('');
-  const [userName, setUserName] = React.useState(localStorage.getItem('userName') || '');
+  const [userName, setUserName] = React.useState('');
+
+  // Restore the signed-in user from the auth cookie when the page loads.
+  React.useEffect(() => {
+    fetch('/api/auth/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((me) => me && setUserName(me.username))
+      .catch(() => {});
+  }, []);
 
   async function authenticate(endpoint, username, password) {
     const res = await fetch(`/api/auth/${endpoint}`, {
@@ -21,7 +29,6 @@ export function Login() {
       const body = await res.json().catch(() => ({}));
       throw new Error(body.msg || 'Request failed');
     }
-    localStorage.setItem('userName', username);
     setUserName(username);
   }
 
@@ -57,7 +64,6 @@ export function Login() {
 
   async function logout() {
     await fetch('/api/auth/logout', { method: 'DELETE' }).catch(() => {});
-    localStorage.removeItem('userName');
     setUserName('');
   }
 
