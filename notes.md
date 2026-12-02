@@ -63,3 +63,15 @@ I love web programming.
 - Because the data is no longer in memory, restarting the service no longer clears users or scores. Test records must be deleted from the database.
 - Logout clears the token in the database, not only the browser cookie, so a stolen cookie stops working.
 - Every route that touches the database is now `async` and must `await`. Express 5 forwards rejected promises to its error handler.
+
+## Startup WebSocket
+
+- `ws` attaches to the HTTP server that `app.listen` returns, so `index.js` keeps the server in a variable and passes it to `peerProxy`. The WebSocket server uses `noServer` and handles the `upgrade` event itself, which lets it accept only the `/ws` path and look at the request's cookies first.
+- The browser sends the `token` cookie on the upgrade request, so the service names each racer from the database. The client cannot claim to be someone else, and it only sends a percentage.
+- Everything from a client is untrusted. The service parses JSON in a `try`, ignores unknown message types, and clamps progress to 0-100.
+- The service keeps no race state. It only relays, so a racer who joins late would see nobody until others move. Fix: when the client sees a racer id it has not seen before, it replies with its own progress.
+- Ping/pong every 10 seconds drops dead connections so crashed tabs do not stay in the rankings. A `leave` message on close removes them from everyone else's list.
+- Development needs a `/ws` proxy with `ws: true` in `vite.config.js`. Production does not use it, because Express serves the page and the socket on the same port.
+- React's effect cleanup closes the socket, so leaving the race page disconnects. In dev, StrictMode mounts twice, so the first socket's `onclose` must be ignored or it flips the status to disconnected.
+- Use `wss://` on https pages (`ws://` only on plain http), picked from `window.location.protocol`.
+- Tested the service with two plain Node `ws` clients before touching the UI: relay, clamping, bad JSON, a wrong path and the leave message.
